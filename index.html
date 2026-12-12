@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>업무 타이머</title>
+<meta name="description" content="업무별로 걸린 시간을 재고 기록하는 타이머">
+<meta name="theme-color" content="#f4f3ef">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="업무 타이머">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <main>
+    <!-- 타이머 -->
+    <section id="view-timer" class="view">
+      <p id="today-date" class="date"></p>
+
+      <div class="hero">
+        <div class="dial">
+          <svg viewBox="0 0 300 300" aria-hidden="true">
+            <circle class="d-face" cx="150" cy="150" r="97"></circle>
+            <path id="dial-disk" class="d-disk" d=""></path>
+            <g id="dial-ticks"></g>
+            <g id="dial-nums"></g>
+            <g class="knob">
+              <line id="dial-handle" class="k-handle" x1="150" y1="150" x2="150" y2="116"></line>
+              <circle class="k-cap" cx="150" cy="150" r="14"></circle>
+            </g>
+          </svg>
+        </div>
+        <!-- 시계: 현재 시각 (기차역 시계풍, 숫자 없음) -->
+        <div id="clockface" class="clockface" hidden>
+          <svg viewBox="0 0 300 300" aria-hidden="true">
+            <g id="cf-ticks"></g>
+            <line id="cf-hour" class="cf-hour" x1="150" y1="174" x2="150" y2="84"></line>
+            <line id="cf-min" class="cf-min" x1="150" y1="178" x2="150" y2="34"></line>
+            <g id="cf-sec" class="cf-sec">
+              <line x1="150" y1="192" x2="150" y2="68"></line>
+              <circle cx="150" cy="66" r="10"></circle>
+            </g>
+            <circle class="cf-cap" cx="150" cy="150" r="4"></circle>
+          </svg>
+        </div>
+        <!-- 스톱워치: 디지털 숫자판 -->
+        <div id="digital" class="digital" hidden>
+          <p class="dg-time" aria-hidden="true">
+            <span id="dg-h" class="dg-num">00</span><span class="dg-colon"></span><span id="dg-m" class="dg-num">00</span><span id="dg-s" class="dg-sec">00</span>
+          </p>
+          <div id="dg-goal" class="dg-goal">
+            <div class="dg-bar"><div id="dg-fill" class="dg-fill"></div></div>
+            <div class="dg-scale"><span>0</span><span id="dg-goal-label"></span></div>
+          </div>
+        </div>
+        <div class="readout">
+          <p id="hero-label" class="hero-label"></p>
+          <p id="hero-big" class="hero-big">00:00:00</p>
+          <p id="hero-sub" class="hero-sub"></p>
+        </div>
+
+        <div class="seg" role="group" aria-label="타이머 방식">
+          <button type="button" data-mode="stopwatch">스톱워치</button>
+          <button type="button" data-mode="pomodoro">뽀모도로</button>
+          <button type="button" data-mode="clock">시계</button>
+        </div>
+        <div id="presets" class="presets" role="group" aria-label="집중 시간 선택" hidden></div>
+        <button type="button" id="skip-rest" class="btn ghost" hidden>휴식 건너뛰기</button>
+        <button type="button" id="reset-run" class="btn ghost" hidden>↺ 처음부터 다시</button>
+      </div>
+
+      <h2 class="section-title">업무</h2>
+      <ul id="subjects" class="subjects"></ul>
+      <button type="button" id="add-subject" class="btn dashed">＋ 업무 추가</button>
+    </section>
+
+    <!-- 통계 -->
+    <section id="view-stats" class="view" hidden>
+      <div class="week-nav">
+        <button type="button" id="week-prev" class="icon-btn" aria-label="이전 주">‹</button>
+        <p id="week-label"></p>
+        <button type="button" id="week-next" class="icon-btn" aria-label="다음 주">›</button>
+      </div>
+
+      <div class="tiles">
+        <div class="tile"><p class="tile-label">주간 합계</p><p id="week-total" class="tile-value"></p></div>
+        <div class="tile"><p class="tile-label">하루 평균</p><p id="week-avg" class="tile-value"></p></div>
+      </div>
+
+      <div id="chart" class="chart" role="group" aria-label="요일별 업무 시간"></div>
+
+      <div class="day-head">
+        <h2 id="day-title" class="section-title"></h2>
+        <button type="button" id="add-manual" class="btn small">＋ 기록 추가</button>
+      </div>
+      <ul id="day-subjects" class="breakdown"></ul>
+      <ul id="day-log" class="log"></ul>
+    </section>
+
+    <!-- 설정 -->
+    <section id="view-settings" class="view" hidden>
+      <h2 class="section-title">디자인</h2>
+      <div class="card pad">
+        <p class="pad-label">색 테마</p>
+        <div id="set-theme" class="seg wide" role="group" aria-label="색 테마">
+          <button type="button" data-theme-opt="auto">자동</button>
+          <button type="button" data-theme-opt="white">화이트</button>
+          <button type="button" data-theme-opt="black">블랙</button>
+          <button type="button" data-theme-opt="navy">네이비</button>
+        </div>
+        <p class="note">‘자동’은 휴대폰이 밝은 모드면 화이트, 어두운 모드면 블랙을 씁니다.</p>
+      </div>
+
+      <h2 class="section-title">목표</h2>
+      <div class="card">
+        <label class="row"><span>하루 목표 시간</span>
+          <span class="field"><input id="set-goal" type="number" inputmode="decimal" min="0" max="24" step="0.5"><em>시간</em></span></label>
+        <label class="row"><span>하루 시작 시각<small>자정 넘어 한 업무를 전날 기록으로 셉니다</small></span>
+          <select id="set-daystart"></select></label>
+      </div>
+
+      <h2 class="section-title">뽀모도로</h2>
+      <div class="card">
+        <label class="row"><span>집중 시간</span>
+          <span class="field"><input id="set-focus" type="number" inputmode="numeric" min="1" max="180" step="1"><em>분</em></span></label>
+        <label class="row"><span>휴식 시간</span>
+          <span class="field"><input id="set-break" type="number" inputmode="numeric" min="1" max="60" step="1"><em>분</em></span></label>
+        <label class="row"><span>알림음</span><input id="set-sound" type="checkbox" class="switch"></label>
+        <label class="row"><span>진동</span><input id="set-vibrate" type="checkbox" class="switch"></label>
+        <p class="note">종료 알림은 앱이 화면에 켜져 있을 때만 울립니다. 아래 ‘화면 켜짐 유지’를 켜 두면 놓치지 않습니다.</p>
+      </div>
+
+      <h2 class="section-title">화면</h2>
+      <div class="card">
+        <label class="row"><span>화면 켜짐 유지<small>타이머가 도는 동안 화면이 꺼지지 않게 합니다</small></span>
+          <input id="set-awake" type="checkbox" class="switch"></label>
+      </div>
+
+      <h2 class="section-title">데이터</h2>
+      <div class="card">
+        <div class="row"><span>백업 파일로 내보내기</span><button type="button" id="export" class="btn small">내보내기</button></div>
+        <div class="row"><span>백업 파일에서 가져오기</span><button type="button" id="import" class="btn small">가져오기</button></div>
+        <div class="row"><span>모든 기록 지우기</span><button type="button" id="reset" class="btn small danger">초기화</button></div>
+        <input id="import-file" type="file" accept="application/json,.json" hidden>
+        <p class="note">기록은 이 기기에만 저장됩니다. 휴대폰을 바꾸기 전에 내보내기로 백업하세요.</p>
+      </div>
+
+      <h2 class="section-title">홈 화면에 설치</h2>
+      <div class="card">
+        <div class="row" id="install-row" hidden><span>이 기기에 앱으로 설치</span><button type="button" id="install" class="btn small primary">설치</button></div>
+        <p class="note"><b>안드로이드</b> Chrome 메뉴(⋮) → ‘홈 화면에 추가’ 또는 ‘앱 설치’<br>
+        <b>아이폰</b> Safari 공유 버튼 → ‘홈 화면에 추가’</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="화면 전환">
+    <button type="button" data-view="timer">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>
+      <span>타이머</span>
+    </button>
+    <button type="button" data-view="stats">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>
+      <span>통계</span>
+    </button>
+    <button type="button" data-view="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      <span>설정</span>
+    </button>
+  </nav>
+</div>
+
+<!-- 업무 추가/수정 -->
+<dialog id="dlg-subject">
+  <form method="dialog">
+    <h3 id="dlg-subject-title">업무 추가</h3>
+    <label class="stack"><span>이름</span>
+      <input id="subject-name" type="text" maxlength="20" autocomplete="off" placeholder="예: 보고서 작성" required></label>
+    <div class="stack"><span id="color-label">색</span>
+      <div id="subject-colors" class="swatches" role="radiogroup" aria-labelledby="color-label"></div></div>
+    <div class="dlg-actions">
+      <button type="button" id="subject-delete" class="btn danger" hidden>삭제</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>취소</button>
+      <button type="submit" class="btn primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 기록 직접 추가 -->
+<dialog id="dlg-manual">
+  <form method="dialog">
+    <h3>기록 추가</h3>
+    <p id="manual-day" class="note"></p>
+    <label class="stack"><span>업무</span><select id="manual-subject"></select></label>
+    <label class="stack"><span>걸린 시간 (분)</span>
+      <input id="manual-min" type="number" inputmode="numeric" min="1" max="1440" step="1" required autofocus></label>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>취소</button>
+      <button type="submit" class="btn primary">추가</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 확인 -->
+<dialog id="dlg-confirm">
+  <form method="dialog">
+    <p id="confirm-msg" class="confirm-msg"></p>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>취소</button>
+      <button type="submit" id="confirm-ok" class="btn danger">확인</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
