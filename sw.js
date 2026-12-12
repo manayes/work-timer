@@ -1,18 +1,23 @@
 // 앱 파일을 바꾸면 이 버전 문자열도 함께 올린다.
-const CACHE = 'study-timer-v19';
+const CACHE = 'study-timer-v20';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/apple-touch-icon.png',
+  './icons/pomo-192.png',
+  './icons/pomo-512.png',
+  './icons/pomo-apple-180.png',
 ];
 
+// 설치할 때는 브라우저에 남은 예전 파일 말고 서버의 최신 파일을 받는다.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
