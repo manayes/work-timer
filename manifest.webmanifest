@@ -3,6 +3,7 @@
   "short_name": "업무 타이머",
   "description": "업무별로 걸린 시간을 재고 기록하는 타이머",
   "lang": "ko",
+  "id": "./?app=work-timer-pomo",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
