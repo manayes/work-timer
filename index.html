@@ -19,10 +19,12 @@
 <div id="app">
   <main>
     <!-- 타이머 -->
-    <section id="view-timer" class="view">
+    <section id="view-timer" class="view timer">
       <p id="today-date" class="date"></p>
 
       <div class="hero">
+        <!-- 원판·시계·숫자판 (가로 화면에서는 왼쪽에 고정) -->
+        <div class="hero-visual">
         <div class="dial">
           <svg viewBox="0 0 300 300" aria-hidden="true">
             <circle class="d-face" cx="150" cy="150" r="97"></circle>
@@ -58,6 +60,9 @@
             <div class="dg-scale"><span>0</span><span id="dg-goal-label"></span></div>
           </div>
         </div>
+        </div>
+        <!-- 시간 표시·방식 선택·버튼 (가로 화면에서는 오른쪽) -->
+        <div class="hero-controls">
         <div class="readout">
           <p id="hero-label" class="hero-label"></p>
           <p id="hero-big" class="hero-big">00:00:00</p>
@@ -72,15 +77,19 @@
         <div id="presets" class="presets" role="group" aria-label="집중 시간 선택" hidden></div>
         <button type="button" id="skip-rest" class="btn ghost" hidden>휴식 건너뛰기</button>
         <button type="button" id="reset-run" class="btn ghost" hidden>↺ 처음부터 다시</button>
+        </div>
       </div>
 
-      <h2 class="section-title">업무</h2>
-      <ul id="subjects" class="subjects"></ul>
-      <button type="button" id="add-subject" class="btn dashed">＋ 업무 추가</button>
+      <div class="work">
+        <h2 class="section-title">업무</h2>
+        <ul id="subjects" class="subjects"></ul>
+        <button type="button" id="add-subject" class="btn dashed">＋ 업무 추가</button>
+      </div>
     </section>
 
     <!-- 통계 -->
-    <section id="view-stats" class="view" hidden>
+    <section id="view-stats" class="view stats" hidden>
+      <div class="stats-week">
       <div class="week-nav">
         <button type="button" id="week-prev" class="icon-btn" aria-label="이전 주">‹</button>
         <p id="week-label"></p>
@@ -93,13 +102,16 @@
       </div>
 
       <div id="chart" class="chart" role="group" aria-label="요일별 업무 시간"></div>
+      </div>
 
+      <div class="stats-day">
       <div class="day-head">
         <h2 id="day-title" class="section-title"></h2>
         <button type="button" id="add-manual" class="btn small">＋ 기록 추가</button>
       </div>
       <ul id="day-subjects" class="breakdown"></ul>
       <ul id="day-log" class="log"></ul>
+      </div>
     </section>
 
     <!-- 설정 -->

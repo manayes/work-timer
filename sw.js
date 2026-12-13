@@ -1,5 +1,5 @@
 // 앱 파일을 바꾸면 이 버전 문자열도 함께 올린다.
-const CACHE = 'study-timer-v23';
+const CACHE = 'study-timer-v24';
 const ASSETS = [
   './',
   './index.html',

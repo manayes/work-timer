@@ -54,6 +54,9 @@
   color-scheme: dark;
 }
 
+/* 원판·시계·숫자판의 크기. 화면 방향·크기별로 아래 미디어 쿼리에서 바꾼다. */
+:root { --vis: min(288px, 78vw); --rail: 0px; }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
@@ -105,10 +108,12 @@ main {
   gap: 14px;
   padding: 12px 0 8px;
 }
+/* 세로 화면: 두 묶음을 풀어서 위에서 아래로 한 줄로 쌓는다 */
+.hero-visual, .hero-controls { display: contents; }
 
 /* 다이얼 */
 .dial {
-  width: min(288px, 78vw);
+  width: var(--vis);
   aspect-ratio: 1;
   background: var(--dial);
   border: 1px solid var(--dial-edge);
@@ -132,7 +137,7 @@ main {
 
 /* 시계: 현재 시각, 기차역 시계풍 (막대 눈금 + 빨간 초침, 숫자 없음) */
 .clockface {
-  width: min(288px, 78vw);
+  width: var(--vis);
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--dial);
@@ -149,11 +154,11 @@ main {
 
 /* 스톱워치: 디지털 숫자판 */
 .digital {
-  width: min(288px, 78vw);
-  padding: 34px 22px 24px;
+  width: var(--vis);
+  padding: calc(var(--vis) * .12) calc(var(--vis) * .076) calc(var(--vis) * .083);
   background: var(--dial);
   border: 1px solid var(--dial-edge);
-  border-radius: 36px;
+  border-radius: calc(var(--vis) * .125);
   color: var(--dial-ink);
 }
 /* 숫자: 라틴 숫자 글꼴을 먼저 써서 가늘고 고른 숫자를 쓴다
@@ -163,7 +168,7 @@ main {
   align-items: center;
   justify-content: center;
   font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
-  font-size: clamp(60px, 19vw, 76px);
+  font-size: calc(var(--vis) * .26);
   font-weight: 200;
   line-height: 1;
   letter-spacing: -0.035em;
@@ -204,7 +209,7 @@ main {
 }
 .is-running .dg-sec { color: var(--accent); }
 
-.dg-goal { margin-top: 28px; }
+.dg-goal { margin-top: calc(var(--vis) * .097); }
 .dg-bar { height: 3px; border-radius: 2px; background: var(--track); overflow: hidden; }
 .dg-fill { height: 100%; width: 0; border-radius: 2px; background: var(--dial-ink); transition: width .5s; }
 .is-running .dg-fill { background: var(--accent); }
@@ -212,7 +217,7 @@ main {
   display: flex;
   justify-content: space-between;
   margin-top: 6px;
-  font-size: 11px;
+  font-size: max(11px, calc(var(--vis) * .038));
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -709,6 +714,115 @@ dialog .note { padding: 0 0 10px; }
   transition: opacity .2s, transform .2s;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- 태블릿 세로 (갤럭시탭 S8 등) ---------- */
+
+@media (orientation: portrait) and (min-width: 700px) {
+  :root { --vis: min(420px, 58vw); }
+  #app { max-width: 640px; }
+  main { padding-top: calc(28px + env(safe-area-inset-top)); }
+  .hero { gap: 18px; padding-top: 20px; }
+  .hero-big { font-size: 40px; }
+  .seg button { padding: 9px 26px; font-size: 15px; }
+  .presets { max-width: 440px; }
+}
+
+/* ---------- 가로 화면 (휴대폰·태블릿 가로) ----------
+   아래 탭은 왼쪽 세로 막대로, 타이머는 원판(왼쪽) | 조작·업무 목록(오른쪽) 두 칸으로. */
+
+@media (orientation: landscape) and (min-width: 600px) {
+  :root {
+    --rail: 76px;
+    --pad-y: 16px;
+    /* 원판 크기: 화면 높이에 맞추되 너비의 44%, 560px를 넘지 않게 */
+    --vis: min(calc(100dvh - 2 * var(--pad-y) - 8px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 44vw, 560px);
+  }
+  #app { max-width: none; }
+  main {
+    padding: calc(var(--pad-y) + env(safe-area-inset-top))
+             calc(24px + env(safe-area-inset-right))
+             calc(var(--pad-y) + env(safe-area-inset-bottom))
+             calc(var(--rail) + 24px + env(safe-area-inset-left));
+  }
+
+  /* 왼쪽 세로 탭 */
+  .tabs {
+    top: 0;
+    right: auto;
+    width: calc(var(--rail) + env(safe-area-inset-left));
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: 0;
+    border-right: 1px solid var(--line);
+  }
+  .tabs button { flex: none; max-width: none; padding: 10px 0; }
+  .toast {
+    left: calc(50% + var(--rail) / 2);
+    bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+
+  /* 타이머: 두 칸 */
+  .timer {
+    display: grid;
+    grid-template-columns: var(--vis) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: clamp(24px, 4vw, 64px);
+    max-width: 1240px;
+    margin: 0 auto;
+  }
+  .timer .hero { display: contents; }
+  .hero-visual {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* 오른쪽을 스크롤해도 원판은 화면 가운데에 그대로 */
+    position: sticky;
+    top: calc(var(--pad-y) + env(safe-area-inset-top));
+    height: calc(100dvh - 2 * var(--pad-y) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .timer > .date, .hero-controls, .timer > .work {
+    grid-column: 2;
+    width: 100%;
+    max-width: 520px;
+    justify-self: center;
+  }
+  .timer > .date { padding-top: 4px; }
+  .hero-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0 4px;
+  }
+  .timer .section-title { margin-top: 16px; }
+
+  /* 통계: 주간(왼쪽) | 선택한 날(오른쪽) */
+  .stats {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: clamp(20px, 3vw, 40px);
+    align-items: start;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .stats-day .day-head .section-title { margin-top: 12px; }
+
+  /* 설정: 가운데 한 줄 */
+  #view-settings { max-width: 640px; margin: 0 auto; }
+}
+
+/* 태블릿 가로처럼 높이가 넉넉하면 글씨를 키운다 */
+@media (orientation: landscape) and (min-width: 600px) and (min-height: 600px) {
+  :root { --pad-y: 28px; }
+  .hero-controls { gap: 16px; padding-top: 24px; }
+  .hero-big { font-size: 40px; }
+  .seg button { padding: 9px 26px; font-size: 15px; }
+  .presets { max-width: 440px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
