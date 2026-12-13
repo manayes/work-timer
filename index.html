@@ -88,6 +88,7 @@
           <p id="hero-big" class="hero-big">00:00:00</p>
           <p id="hero-sub" class="hero-sub"></p>
         </div>
+        <p id="weather" class="weather" aria-live="polite" hidden></p>
 
         <div class="seg" role="group" aria-label="타이머 방식">
           <button type="button" data-mode="stopwatch">스톱워치</button>
@@ -178,6 +179,14 @@
       <div class="card">
         <label class="row"><span>화면 켜짐 유지<small>타이머가 도는 동안 화면이 꺼지지 않게 합니다</small></span>
           <input id="set-awake" type="checkbox" class="switch"></label>
+      </div>
+
+      <h2 class="section-title">날씨</h2>
+      <div class="card">
+        <label class="row"><span>시계에 날씨 표시<small>타이머 화면의 ‘시계’ 아래에 지금 날씨를 보여 줍니다</small></span>
+          <input id="set-weather" type="checkbox" class="switch"></label>
+        <div class="row"><span>날씨 다시 받기</span><button type="button" id="weather-refresh" class="btn small">새로고침</button></div>
+        <p class="note">켜면 휴대폰 위치 권한을 묻습니다. 위치는 약 5km 단위로 뭉뚱그려 무료 날씨 서비스(Open-Meteo)에만 보내고, 날씨는 30분마다 새로 받습니다.</p>
       </div>
 
       <h2 class="section-title">데이터</h2>

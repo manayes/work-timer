@@ -279,6 +279,22 @@ main {
   min-height: 20px;
 }
 
+/* 시계 아래 날씨 한 줄 */
+.weather {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 8px;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.weather .wx-icon { font-size: 20px; line-height: 1; }
+.weather .wx-temp { color: var(--ink); font-size: 18px; font-weight: 600; }
+.weather .wx-sep { opacity: .5; }
+
 /* 선택 버튼 묶음 */
 .seg {
   display: inline-flex;

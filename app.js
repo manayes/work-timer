@@ -50,7 +50,7 @@ function defaults() {
     settings: {
       goalMin: 360, mode: 'stopwatch', focusMin: 25, breakMin: 5,
       sound: true, vibrate: true, keepAwake: true, dayStart: 0, theme: 'auto',
-      clockStyle: 'rail',
+      clockStyle: 'rail', weather: false,
     },
   };
 }
@@ -93,6 +93,7 @@ function normalize(d) {
     dayStart: Math.round(num(s.dayStart, 0, 6, 0)),
     theme: THEMES.includes(s.theme) ? s.theme : 'auto',
     clockStyle: CLOCK_STYLES.includes(s.clockStyle) ? s.clockStyle : 'rail',
+    weather: s.weather === true,
   };
   const r = d.running;
   if (r && Number.isFinite(r.start) && out.subjects.some((x) => x.id === r.subjectId && !x.archived)) {
@@ -416,6 +417,9 @@ function paint(t) {
   $('#clockface').hidden = !clock;
   $('#hero-big').hidden = digital; // 숫자판에 이미 크게 나오므로 아래 숫자는 숨긴다
 
+  renderWeather();
+  if (clock && state.settings.weather) refreshWeather(false);
+
   if (clock) {
     const face = $('#clockface');
     if (face.dataset.style !== state.settings.clockStyle) {
@@ -729,6 +733,8 @@ function renderSettings() {
   $('#set-sound').checked = s.sound;
   $('#set-vibrate').checked = s.vibrate;
   $('#set-awake').checked = s.keepAwake;
+  $('#set-weather').checked = s.weather;
+  $('#weather-refresh').disabled = !s.weather;
   $('#set-daystart').value = String(s.dayStart);
 }
 
@@ -742,6 +748,17 @@ function bindSettings() {
   $('#set-break').addEventListener('change', (e) => set({ breakMin: Math.round(num(e.target.value, 1, 60, 5)) }));
   $('#set-sound').addEventListener('change', (e) => { primeAudio(); set({ sound: e.target.checked }); if (e.target.checked) beep(); });  $('#set-vibrate').addEventListener('change', (e) => set({ vibrate: e.target.checked }));
   $('#set-awake').addEventListener('change', (e) => set({ keepAwake: e.target.checked }));
+  // 날씨를 켜는 순간(사용자가 누른 직후) 위치 권한을 묻고 바로 받아 온다.
+  $('#set-weather').addEventListener('change', (e) => {
+    set({ weather: e.target.checked });
+    if (e.target.checked) refreshWeather(true);
+  });
+  $('#weather-refresh').addEventListener('click', async () => {
+    await refreshWeather(true);
+    if (wxError === 'denied') toast('위치 권한이 꺼져 있습니다. 휴대폰 설정에서 허용해 주세요.');
+    else if (wxError) toast('날씨를 받지 못했습니다. 인터넷 연결을 확인해 주세요.');
+    else toast('날씨를 새로 받았습니다.');
+  });
   sel.addEventListener('change', (e) => set({ dayStart: Math.round(num(e.target.value, 0, 6, 0)) }));
   document.querySelectorAll('[data-theme-opt]').forEach((b) => {
     b.addEventListener('click', () => set({ theme: b.dataset.themeOpt }));
@@ -952,6 +969,115 @@ async function syncWakeLock() {
       await lock.release();
     }
   } catch { /* 지원하지 않거나 거부됨 */ }
+}
+
+/* ---------- 날씨 (시계 모드) ----------
+   휴대폰 위치를 약 5km 단위로 뭉뚱그려 Open-Meteo(무료, 키 없음)에 보내고,
+   받은 날씨는 이 기기에만 저장해 30분마다 새로 받는다. */
+
+const WX_KEY = 'studytimer.weather';
+const WX_FRESH = 30 * 60000;      // 이보다 오래되면 새로 받는다
+const WX_RETRY = 5 * 60000;       // 실패하면 이 간격보다 자주 다시 시도하지 않는다
+let wxBusy = false;
+let wxLastTry = 0;
+let wxError = '';                  // '' | 'denied' | 'fail' | 'nogeo'
+let wxShown = '';
+
+function wxLoad() {
+  try { const w = JSON.parse(localStorage.getItem(WX_KEY)); return w && Number.isFinite(w.at) ? w : null; }
+  catch { return null; }
+}
+
+// WMO 날씨 코드 → [기호, 이름]
+function wxLabel(code, isDay) {
+  if (code === 0) return isDay ? ['☀️', '맑음'] : ['🌙', '맑음'];
+  if (code === 1 || code === 2) return isDay ? ['🌤️', '구름 조금'] : ['☁️', '구름 조금'];
+  if (code === 3) return ['☁️', '흐림'];
+  if (code === 45 || code === 48) return ['🌫️', '안개'];
+  if (code >= 51 && code <= 57) return ['🌦️', '이슬비'];
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return ['🌧️', '비'];
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['🌨️', '눈'];
+  if (code >= 95) return ['⛈️', '뇌우'];
+  return ['🌡️', ''];
+}
+
+const wxDeg = (v) => `${Math.round(v)}°`;
+
+async function refreshWeather(force) {
+  if (wxBusy || !state.settings.weather) return;
+  const cached = wxLoad();
+  const now = Date.now();
+  if (!force && cached && now - cached.at < WX_FRESH) return;
+  if (!force && now - wxLastTry < WX_RETRY) return;
+  if (!('geolocation' in navigator)) { wxError = 'nogeo'; renderWeather(); return; }
+  wxBusy = true;
+  wxLastTry = now;
+  renderWeather();
+  try {
+    const pos = await new Promise((ok, fail) => navigator.geolocation.getCurrentPosition(ok, fail, {
+      enableHighAccuracy: false, maximumAge: 60 * 60000, timeout: 20000,
+    }));
+    const round = (v) => (Math.round(v * 20) / 20).toFixed(2); // 0.05도 ≈ 5km
+    const lat = round(pos.coords.latitude);
+    const lon = round(pos.coords.longitude);
+    const url = 'https://api.open-meteo.com/v1/forecast'
+      + `?latitude=${lat}&longitude=${lon}`
+      + '&current=temperature_2m,weather_code,is_day'
+      + '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+      + '&timezone=auto&forecast_days=1';
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const j = await res.json();
+    const w = {
+      at: Date.now(),
+      temp: j.current.temperature_2m,
+      code: j.current.weather_code,
+      isDay: j.current.is_day === 1,
+      max: j.daily.temperature_2m_max[0],
+      min: j.daily.temperature_2m_min[0],
+      pop: j.daily.precipitation_probability_max[0],
+    };
+    if (![w.temp, w.code, w.max, w.min].every(Number.isFinite)) throw new Error('bad data');
+    localStorage.setItem(WX_KEY, JSON.stringify(w));
+    wxError = '';
+  } catch (e) {
+    wxError = e && e.code === 1 ? 'denied' : 'fail';
+  } finally {
+    wxBusy = false;
+    renderWeather();
+  }
+}
+
+// 시계 모드이고 날씨를 켰을 때만 한 줄로 보여 준다.
+function renderWeather() {
+  const el = $('#weather');
+  const show = view === 'timer' && state.settings.mode === 'clock' && state.settings.weather;
+  el.hidden = !show;
+  if (!show) return;
+  const w = wxLoad();
+  let parts;
+  if (wxError === 'denied' && !w) parts = ['위치 권한이 꺼져 있어 날씨를 볼 수 없습니다'];
+  else if (wxError === 'nogeo' && !w) parts = ['이 기기에서는 위치를 쓸 수 없습니다'];
+  else if (!w) parts = [wxBusy ? '날씨 불러오는 중…' : '날씨를 불러오지 못했습니다'];
+  else {
+    const [icon, name] = wxLabel(w.code, w.isDay);
+    const ageMin = Math.floor((Date.now() - w.at) / 60000);
+    parts = [
+      h('span', { class: 'wx-icon', 'aria-hidden': 'true' }, icon),
+      h('span', { class: 'wx-temp' }, wxDeg(w.temp)),
+      name,
+      h('span', { class: 'wx-sep' }, '·'),
+      `최고 ${wxDeg(w.max)} / 최저 ${wxDeg(w.min)}`,
+      Number.isFinite(w.pop) ? h('span', { class: 'wx-sep' }, '·') : null,
+      Number.isFinite(w.pop) ? `비 ${Math.round(w.pop)}%` : null,
+      ageMin >= 120 ? h('span', { class: 'wx-sep' }, '·') : null,
+      ageMin >= 120 ? `${Math.floor(ageMin / 60)}시간 전` : null,
+    ];
+  }
+  const key = parts.map((p) => (p && p.nodeType ? p.textContent : p)).join('|');
+  if (key === wxShown && el.childNodes.length) return;
+  wxShown = key;
+  el.replaceChildren(...parts.filter((p) => p != null).map((p) => (p.nodeType ? p : document.createTextNode(String(p)))));
 }
 
 /* ---------- 화면 전환 ---------- */
