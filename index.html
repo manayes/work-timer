@@ -38,16 +38,36 @@
           </svg>
         </div>
         <!-- 시계: 현재 시각 (기차역 시계풍, 숫자 없음) -->
-        <div id="clockface" class="clockface" hidden>
+        <div id="clockface" class="clockface" data-style="rail" hidden>
           <svg viewBox="0 0 300 300" aria-hidden="true">
-            <g id="cf-ticks"></g>
-            <line id="cf-hour" class="cf-hour" x1="150" y1="174" x2="150" y2="84"></line>
-            <line id="cf-min" class="cf-min" x1="150" y1="178" x2="150" y2="34"></line>
-            <g id="cf-sec" class="cf-sec">
-              <line x1="150" y1="192" x2="150" y2="68"></line>
-              <circle cx="150" cy="66" r="10"></circle>
+            <!-- 기차역: 막대 눈금 + 빨간 초침 -->
+            <g class="cf-g cf-rail">
+              <g id="cf-ticks"></g>
+              <line id="cf-hour" class="cf-hour" x1="150" y1="174" x2="150" y2="84"></line>
+              <line id="cf-min" class="cf-min" x1="150" y1="178" x2="150" y2="34"></line>
+              <g id="cf-sec" class="cf-sec">
+                <line x1="150" y1="192" x2="150" y2="68"></line>
+                <circle cx="150" cy="66" r="10"></circle>
+              </g>
+              <circle class="cf-cap" cx="150" cy="150" r="4"></circle>
             </g>
-            <circle class="cf-cap" cx="150" cy="150" r="4"></circle>
+            <!-- 원판: 이번 시간이 지난 만큼 원판이 차오름 + 시침 -->
+            <g class="cf-g cf-disk">
+              <path id="cfd-disk" class="cfd-disk" d=""></path>
+              <g id="cfd-ticks"></g>
+              <line id="cfd-hour" class="cfd-hour" x1="150" y1="150" x2="150" y2="78"></line>
+              <circle class="cfd-cap" cx="150" cy="150" r="13"></circle>
+            </g>
+            <!-- 큰 숫자: 1~12 숫자 + 세 바늘 -->
+            <g class="cf-g cf-numbers">
+              <g id="cfn-ticks"></g>
+              <g id="cfn-nums"></g>
+              <line id="cfn-hour" class="cfn-hour" x1="150" y1="166" x2="150" y2="86"></line>
+              <line id="cfn-min" class="cfn-min" x1="150" y1="170" x2="150" y2="50"></line>
+              <line id="cfn-sec" class="cfn-sec" x1="150" y1="178" x2="150" y2="42"></line>
+              <circle class="cfn-cap" cx="150" cy="150" r="7"></circle>
+              <circle class="cfn-pin" cx="150" cy="150" r="3"></circle>
+            </g>
           </svg>
         </div>
         <!-- 스톱워치: 디지털 숫자판 -->
@@ -126,6 +146,13 @@
           <button type="button" data-theme-opt="navy">네이비</button>
         </div>
         <p class="note">‘자동’은 휴대폰이 밝은 모드면 화이트, 어두운 모드면 블랙을 씁니다.</p>
+        <p class="pad-label">시계 모양</p>
+        <div id="set-clock" class="seg wide" role="group" aria-label="시계 모양">
+          <button type="button" data-clock-opt="rail">기차역</button>
+          <button type="button" data-clock-opt="disk">원판</button>
+          <button type="button" data-clock-opt="numbers">큰 숫자</button>
+        </div>
+        <p class="note">타이머 화면에서 ‘시계’를 고르면 보이는 모양입니다. ‘원판’은 이번 시간이 몇 분 지났는지 원판이 차오릅니다.</p>
       </div>
 
       <h2 class="section-title">목표</h2>

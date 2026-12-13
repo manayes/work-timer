@@ -152,6 +152,34 @@ main {
 .cf-sec circle { fill: var(--signal); }
 .cf-cap { fill: var(--signal); }
 
+/* 시계 모양 선택: 고른 모양의 묶음만 보인다 */
+.cf-g { display: none; }
+.clockface[data-style="rail"] .cf-rail,
+.clockface[data-style="disk"] .cf-disk,
+.clockface[data-style="numbers"] .cf-numbers { display: inline; }
+.clockface:not([data-style="rail"]) { border: 1px solid var(--dial-edge); }
+
+/* 원판 시계 */
+.cfd-disk { fill: var(--accent); }
+.cfd-hour { stroke: var(--dial-ink); stroke-width: 9; stroke-linecap: round; }
+.cfd-cap { fill: var(--dial-ink); }
+
+/* 큰 숫자 시계 */
+.cfn-num {
+  fill: var(--dial-ink);
+  font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  font-size: 31px;
+  font-weight: 500;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
+.cfn-hour { stroke: var(--dial-ink); stroke-width: 8; stroke-linecap: round; }
+.cfn-min { stroke: var(--dial-ink); stroke-width: 5; stroke-linecap: round; }
+.cfn-sec { stroke: var(--signal); stroke-width: 2; stroke-linecap: round; }
+.cfn-cap { fill: var(--dial-ink); }
+.cfn-pin { fill: var(--signal); }
+
 /* 스톱워치: 디지털 숫자판 */
 .digital {
   width: var(--vis);

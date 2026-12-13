@@ -6,6 +6,7 @@ const COLORS = ['#2f6f5e', '#c2553f', '#3b6fb5', '#b8862b', '#7a5aa6', '#3d8f9c'
 // 뽀모도로 빠른 선택: 원조 25/5, 널리 쓰는 50/10, 긴 몰입용 90/20
 const PRESETS = [{ focus: 25, brk: 5 }, { focus: 50, brk: 10 }, { focus: 90, brk: 20 }];
 const THEMES = ['auto', 'white', 'black', 'navy'];
+const CLOCK_STYLES = ['rail', 'disk', 'numbers']; // 시계 모양: 기차역, 원판, 큰 숫자
 const THEME_BG = { white: '#f4f3ef', black: '#0c0c0c', navy: '#0e1a2b' };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const PLOT_H = 120;      // 막대가 그려지는 영역 높이(px)
@@ -49,6 +50,7 @@ function defaults() {
     settings: {
       goalMin: 360, mode: 'stopwatch', focusMin: 25, breakMin: 5,
       sound: true, vibrate: true, keepAwake: true, dayStart: 0, theme: 'auto',
+      clockStyle: 'rail',
     },
   };
 }
@@ -89,7 +91,9 @@ function normalize(d) {
     vibrate: s.vibrate !== false,
     keepAwake: s.keepAwake !== false,
     dayStart: Math.round(num(s.dayStart, 0, 6, 0)),
-    theme: THEMES.includes(s.theme) ? s.theme : 'auto',  };
+    theme: THEMES.includes(s.theme) ? s.theme : 'auto',
+    clockStyle: CLOCK_STYLES.includes(s.clockStyle) ? s.clockStyle : 'rail',
+  };
   const r = d.running;
   if (r && Number.isFinite(r.start) && out.subjects.some((x) => x.id === r.subjectId && !x.archived)) {
     out.running = { subjectId: r.subjectId, start: r.start, limit: Number.isFinite(r.limit) && r.limit > 0 ? r.limit : null };
@@ -413,6 +417,12 @@ function paint(t) {
   $('#hero-big').hidden = digital; // 숫자판에 이미 크게 나오므로 아래 숫자는 숨긴다
 
   if (clock) {
+    const face = $('#clockface');
+    if (face.dataset.style !== state.settings.clockStyle) {
+      face.dataset.style = state.settings.clockStyle;
+      clearTimeout(clockTimer);
+      clockTimer = 0; // 모양이 바뀌면 바로 다시 그린다
+    }
     startClock();
   } else if (digital) {
     const s = Math.floor(shown / 1000);
@@ -462,30 +472,70 @@ function buildClockface() {
     if (text) node.textContent = text;
     return node;
   };
-  const ticks = $('#cf-ticks');
-  for (let i = 0; i < 60; i++) {
-    const hour = i % 5 === 0;
-    ticks.append(el('line', {
-      class: hour ? 'cf-tick-h' : 'cf-tick-m',
-      x1: 150, y1: 12, x2: 150, y2: hour ? 40 : 22,
-      transform: `rotate(${i * 6} 150 150)`,
-    }));
+  const tickRing = (target, cls, r1, r2Major, r2Minor, every) => {
+    for (let i = 0; i < 60; i++) {
+      const major = i % 5 === 0;
+      if (!major && !every) continue;
+      target.append(el('line', {
+        class: cls(major),
+        x1: 150, y1: 150 - r1, x2: 150, y2: 150 - (major ? r2Major : r2Minor),
+        transform: `rotate(${i * 6} 150 150)`,
+      }));
+    }
+  };
+  // 기차역: 굵은 시 눈금 + 분 눈금
+  tickRing($('#cf-ticks'), (m) => (m ? 'cf-tick-h' : 'cf-tick-m'), 138, 110, 128, true);
+  // 원판: 앱 타이머 원판과 같은 눈금
+  tickRing($('#cfd-ticks'), (m) => (m ? 't-major' : 't-minor'), 136, 122, 129, true);
+  // 큰 숫자: 테두리 쪽 가는 눈금 + 1~12
+  tickRing($('#cfn-ticks'), (m) => (m ? 't-major' : 't-minor'), 140, 130, 135, true);
+  const nums = $('#cfn-nums');
+  for (let n = 1; n <= 12; n++) {
+    const rad = (n * 30 * Math.PI) / 180;
+    nums.append(el('text', {
+      class: 'cfn-num',
+      x: (150 + 108 * Math.sin(rad)).toFixed(1),
+      y: (150 - 108 * Math.cos(rad)).toFixed(1),
+    }, String(n)));
   }
 }
 
+const CFD_R = 112; // 원판 시계의 원판 반지름
+
 // 배터리를 아끼려고 초침은 1초에 한 번 '똑딱' 움직인다.
-// 시계가 화면에 보이는 동안만, 매초 0밀리초 직후에 맞춰 바늘을 그린다.
+// 시계가 화면에 보이는 동안만, 매초 0밀리초 직후에 맞춰 고른 모양의 바늘만 그린다.
 let clockTimer = 0;
 function clockFrame() {
   clockTimer = 0;
-  if (view !== 'timer' || $('#clockface').hidden || document.visibilityState !== 'visible') return;
+  const face = $('#clockface');
+  if (view !== 'timer' || face.hidden || document.visibilityState !== 'visible') return;
   const d = new Date();
   const sec = d.getSeconds();
   const min = d.getMinutes() + sec / 60;
   const hr = (d.getHours() % 12) + min / 60;
-  $('#cf-sec').setAttribute('transform', `rotate(${sec * 6} 150 150)`);
-  $('#cf-min').setAttribute('transform', `rotate(${(min * 6).toFixed(2)} 150 150)`);
-  $('#cf-hour').setAttribute('transform', `rotate(${(hr * 30).toFixed(2)} 150 150)`);
+  const rot = (deg) => `rotate(${deg.toFixed(2)} 150 150)`;
+  const style = face.dataset.style;
+  if (style === 'disk') {
+    // 12시에서 시계 방향으로, 이번 시간에 지난 분만큼 원판을 채운다.
+    const frac = min / 60;
+    let path = '';
+    if (frac > 0.0005) {
+      const a = frac * 2 * Math.PI;
+      const x = 150 + CFD_R * Math.sin(a);
+      const y = 150 - CFD_R * Math.cos(a);
+      path = `M150 150L150 ${150 - CFD_R}A${CFD_R} ${CFD_R} 0 ${frac > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z`;
+    }
+    $('#cfd-disk').setAttribute('d', path);
+    $('#cfd-hour').setAttribute('transform', rot(hr * 30));
+  } else if (style === 'numbers') {
+    $('#cfn-sec').setAttribute('transform', rot(sec * 6));
+    $('#cfn-min').setAttribute('transform', rot(min * 6));
+    $('#cfn-hour').setAttribute('transform', rot(hr * 30));
+  } else {
+    $('#cf-sec').setAttribute('transform', rot(sec * 6));
+    $('#cf-min').setAttribute('transform', rot(min * 6));
+    $('#cf-hour').setAttribute('transform', rot(hr * 30));
+  }
   clockTimer = setTimeout(clockFrame, 1000 - d.getMilliseconds() + 5);
 }
 function startClock() {
@@ -670,6 +720,9 @@ function renderSettings() {
   document.querySelectorAll('[data-theme-opt]').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.themeOpt === s.theme));
   });
+  document.querySelectorAll('[data-clock-opt]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.clockOpt === s.clockStyle));
+  });
   $('#set-goal').value = String(s.goalMin / 60);
   $('#set-focus').value = String(s.focusMin);
   $('#set-break').value = String(s.breakMin);
@@ -692,6 +745,9 @@ function bindSettings() {
   sel.addEventListener('change', (e) => set({ dayStart: Math.round(num(e.target.value, 0, 6, 0)) }));
   document.querySelectorAll('[data-theme-opt]').forEach((b) => {
     b.addEventListener('click', () => set({ theme: b.dataset.themeOpt }));
+  });
+  document.querySelectorAll('[data-clock-opt]').forEach((b) => {
+    b.addEventListener('click', () => set({ clockStyle: b.dataset.clockOpt }));
   });
 
   $('#export').addEventListener('click', exportData);
