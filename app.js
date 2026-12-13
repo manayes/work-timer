@@ -473,22 +473,23 @@ function buildClockface() {
   }
 }
 
-// 초침이 부드럽게 흐르도록, 시계가 화면에 보이는 동안만 매 프레임 바늘을 그린다.
-let clockRaf = 0;
+// 배터리를 아끼려고 초침은 1초에 한 번 '똑딱' 움직인다.
+// 시계가 화면에 보이는 동안만, 매초 0밀리초 직후에 맞춰 바늘을 그린다.
+let clockTimer = 0;
 function clockFrame() {
-  clockRaf = 0;
+  clockTimer = 0;
   if (view !== 'timer' || $('#clockface').hidden || document.visibilityState !== 'visible') return;
   const d = new Date();
-  const sec = d.getSeconds() + d.getMilliseconds() / 1000;
+  const sec = d.getSeconds();
   const min = d.getMinutes() + sec / 60;
   const hr = (d.getHours() % 12) + min / 60;
-  $('#cf-sec').setAttribute('transform', `rotate(${(sec * 6).toFixed(2)} 150 150)`);
+  $('#cf-sec').setAttribute('transform', `rotate(${sec * 6} 150 150)`);
   $('#cf-min').setAttribute('transform', `rotate(${(min * 6).toFixed(2)} 150 150)`);
   $('#cf-hour').setAttribute('transform', `rotate(${(hr * 30).toFixed(2)} 150 150)`);
-  clockRaf = requestAnimationFrame(clockFrame);
+  clockTimer = setTimeout(clockFrame, 1000 - d.getMilliseconds() + 5);
 }
 function startClock() {
-  if (!clockRaf) clockRaf = requestAnimationFrame(clockFrame);
+  if (!clockTimer) clockFrame();
 }
 
 function buildDial() {
