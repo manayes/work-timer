@@ -213,7 +213,6 @@ function commit() {
   todayDone = null;
   save();
   render();
-  syncWakeLock();
 }
 
 function endRun(t) {
@@ -281,6 +280,9 @@ function tick() {
     return;
   }
   if (dayStartTs(t) !== todayTs) { todayDone = null; render(); return; }
+
+  // 휴대폰이 화면 켜짐을 풀어 버렸으면 10초마다 다시 건다.
+  if (!wakeLock && t - wakeLastTry > 10000 && wantAwake()) syncWakeLock();
 
   if (view === 'timer') paint(t);
   else if (view === 'stats' && state.running && t - statsRenderedAt > 30000) renderStats();
@@ -956,19 +958,50 @@ function announce(msg, alarm) {
 }
 
 let wakeLock = null;
+let wakeBusy = false;
+let wakeBlocked = false;  // 휴대폰이 요청을 거절함(절전 모드 등)
+let wakeLastTry = 0;
+
+// 화면을 켜 둘 때: 타이머·휴식이 도는 동안, 그리고 시계 화면을 보고 있는 동안.
+function wantAwake() {
+  if (!state.settings.keepAwake || document.visibilityState !== 'visible') return false;
+  return !!(state.running || state.rest) || (state.settings.mode === 'clock' && view === 'timer');
+}
+
 async function syncWakeLock() {
-  const want = state.settings.keepAwake && !!(state.running || state.rest) && document.visibilityState === 'visible';
+  if (wakeBusy) return;
+  const want = wantAwake();
+  wakeBusy = true;
   try {
     if (want && !wakeLock && 'wakeLock' in navigator) {
+      wakeLastTry = Date.now();
       const lock = await navigator.wakeLock.request('screen');
-      lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+      // 휴대폰이 스스로 풀어 버리면 tick()이 다시 건다.
+      lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; renderAwakeStatus(); });
       wakeLock = lock;
+      wakeBlocked = false;
     } else if (!want && wakeLock) {
       const lock = wakeLock;
       wakeLock = null;
       await lock.release();
     }
-  } catch { /* 지원하지 않거나 거부됨 */ }
+  } catch {
+    wakeBlocked = want; // 지원하지 않거나 거부됨
+  }
+  wakeBusy = false;
+  renderAwakeStatus();
+  if (wantAwake() !== want) syncWakeLock(); // 기다리는 사이 상황이 바뀌었으면 한 번 더
+}
+
+function renderAwakeStatus() {
+  const el = $('#awake-status');
+  if (!el) return;
+  let msg = '';
+  if (!('wakeLock' in navigator)) msg = '이 브라우저는 화면 켜짐 유지를 지원하지 않습니다.';
+  else if (wakeLock) msg = '지금 화면을 켜 두고 있습니다.';
+  else if (wakeBlocked && state.settings.keepAwake) msg = '휴대폰이 화면 켜짐 유지를 막고 있습니다. 절전 모드를 끄면 다시 됩니다.';
+  el.textContent = msg;
+  el.hidden = !msg;
 }
 
 /* ---------- 날씨 (시계 모드) ----------
@@ -1093,6 +1126,7 @@ function render() {
   if (view === 'timer') renderTimer();
   else if (view === 'stats') renderStats();
   else renderSettings();
+  syncWakeLock(); // 모드·화면·타이머 상태가 바뀔 때마다 맞춘다
 }
 
 function init() {
